@@ -13,14 +13,19 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rootbly.bottleletter",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.rootbly.bottleletter"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -28,7 +33,17 @@
     "plugins": [
       "expo-localization",
       "expo-secure-store",
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "scheme": "com.rootbly.bottleletter",
+    "extra": {
+      "GOOGLE_WEB_CLIENT_ID": "",
+      "GOOGLE_IOS_CLIENT_ID": "",
+      "GOOGLE_ANDROID_CLIENT_ID": "",
+      "eas": {
+        "projectId": "63f28d99-abff-41bb-8783-1ce1d72d9a01"
+      }
+    }
   }
 }
