@@ -1,140 +1,220 @@
-import React, {useEffect} from 'react';
-import {Alert, Dimensions, Image, Platform, StyleSheet, Text, View,} from 'react-native';
+import React, {useEffect, useCallback, useRef} from 'react';
+import {Alert, Dimensions, Image, Platform, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GoogleLoginButton} from '../components/GoogleLoginButton';
 import {AppleLoginButton} from '../components/AppleLoginButton';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import {memberApi} from '../api/memberApi';
+import {TokenStorage} from "../utils/tokenStorage";
+import {useNavigation} from '@react-navigation/native';
+import {StackNavigationProp} from '@react-navigation/stack';
+import {RootStackParamList} from '../types';
 
-const { width, height } = Dimensions.get('window');
+const {width, height} = Dimensions.get('window');
 
 WebBrowser.maybeCompleteAuthSession();
 
-const LoginScreen: React.FC = () => {
-  // WebBrowser 완료 처리
-  React.useEffect(() => {
-    WebBrowser.maybeCompleteAuthSession();
-  }, []);
+type LoginNavigationProp = StackNavigationProp<RootStackParamList, 'Login'>;
 
+const LoginScreen: React.FC = () => {
+  const navigation = useNavigation<LoginNavigationProp>();
+  // 컴포넌트 마운트 상태 추적 (메모리 누수 방지)
+  const isMountedRef = useRef(true);
+
+  // 플랫폼별 Google OAuth 클라이언트 ID 반환
   const getGoogleClientId = () => {
     if (Platform.OS === 'ios') {
-      return '763292377437-jdgmtbjad47lem45h5plogv4t17g5ccg.apps.googleusercontent.com'; // iOS 클라이언트 ID
+      return '763292377437-jdgmtbjad47lem45h5plogv4t17g5ccg.apps.googleusercontent.com';
     } else if (Platform.OS === 'android') {
-      return '763292377437-pcrp7aotmcf4roe6eg1v5kd7kh7hhafp.apps.googleusercontent.com'; // Android 클라이언트 ID (Google Cloud Console에서 생성 필요)
+      return '763292377437-pcrp7aotmcf4roe6eg1v5kd7kh7hhafp.apps.googleusercontent.com';
     } else {
-      // 웹용 (개발/테스트용)
-      return '763292377437-pv80bdnec9gbqphr863dp5c61gdls937.apps.googleusercontent.com'; // 웹 클라이언트 ID
+      return '763292377437-pv80bdnec9gbqphr863dp5c61gdls937.apps.googleusercontent.com';
     }
   };
 
-  // 리다이렉트 URI 생성
+  // OAuth 리다이렉트 URI 생성
   const redirectUri = AuthSession.makeRedirectUri({
-    scheme: 'com.rootbly.bottleletter', // app.json의 scheme과 일치해야 함
-    path: undefined, // 빈 경로
+    scheme: 'com.rootbly.bottleletter',
   });
 
-  // AuthRequest 설정
+  // Google OAuth 요청 설정
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
-      {
-        clientId: getGoogleClientId(), // 플랫폼별 클라이언트 ID 사용
-        scopes: ['openid', 'profile', 'email'],
-        responseType: AuthSession.ResponseType.Code,
-        redirectUri: redirectUri,
-        usePKCE: true, // PKCE 활성화
-      },
-      {
-        authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-        tokenEndpoint: 'https://oauth2.googleapis.com/token',
-      }
+    {
+      clientId: getGoogleClientId(),
+      scopes: ['openid', 'profile', 'email'],
+      responseType: AuthSession.ResponseType.Code,
+      redirectUri: redirectUri,
+      usePKCE: true,
+    },
+    {
+      authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+      tokenEndpoint: 'https://oauth2.googleapis.com/token',
+    }
   );
 
-  useEffect(() => {
-    if (response?.type === 'success') {
-      const { code } = response.params;
-
-      exchangeCodeForToken(code);
-    } else if (response?.type === 'error') {
-      console.error('인증 오류:', response.error);
-      Alert.alert('로그인 오류', response.error?.description || '로그인에 실패했습니다.');
-    }
-  }, [response]);
-
-  const exchangeCodeForToken = async (code: string) => {
+  // Google에서 사용자 정보 가져오기 및 백엔드 로그인 처리
+  const handleUserLogin = useCallback(async (accessToken: string) => {
     try {
-
-      // AuthSession.exchangeCodeAsync 사용 (PKCE 자동 처리)
-      const tokenResponse = await AuthSession.exchangeCodeAsync(
-          {
-            clientId: getGoogleClientId(), // 동일한 플랫폼별 클라이언트 ID 사용
-            code: code,
-            redirectUri: redirectUri,
-            extraParams: {
-              code_verifier: request?.codeVerifier || '', // PKCE verifier
-            },
-          },
-          {
-            tokenEndpoint: 'https://oauth2.googleapis.com/token',
-          }
-      );
-
-      // 사용자 정보 가져오기
-      await getUserInfo(tokenResponse.accessToken);
-
-    } catch (error: any) {
-      console.error('토큰 교환 오류 상세:', error);
-
-      // 사용자 친화적인 오류 메시지
-      let errorMessage = '로그인 처리 중 오류가 발생했습니다.';
-
-      if (error?.message?.includes('invalid_client')) {
-        errorMessage = `${Platform.OS === 'android' ? 'Android' : 'iOS'} 클라이언트 설정에 문제가 있습니다.`;
-      } else if (error?.message?.includes('code_verifier')) {
-        errorMessage = '보안 검증 오류입니다. 다시 시도해주세요.';
-      } else if (error?.message?.includes('invalid_grant')) {
-        errorMessage = '인증 코드가 만료되었습니다. 다시 로그인해주세요.';
-      }
-
-      Alert.alert('토큰 교환 오류', errorMessage);
-    }
-  };
-
-
-  // 사용자 정보 가져오기
-  const getUserInfo = async (accessToken: string) => {
-    try {
-      console.log('사용자 정보 요청 중...');
-
-      const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
+      // Google API에서 사용자 정보 가져오기
+      const googleResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: {Authorization: `Bearer ${accessToken}`},
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      if (!googleResponse.ok) {
+        throw new Error('Google 사용자 정보를 가져올 수 없습니다.');
       }
 
-      const userInfo = await response.json();
-      console.log('사용자 정보:', userInfo);
+      const userInfo = await googleResponse.json();
+      
+      // 컴포넌트가 언마운트된 경우 처리 중단
+      if (!isMountedRef.current) return;
 
+      // 백엔드 서버에 로그인 요청
+      const memberResponse = await memberApi.googleLogin({
+        socialId: userInfo.id
+      });
+
+      const token = memberResponse?.token;
+      if (!token?.accessToken || !token?.refreshToken) {
+        throw new Error('로그인 토큰을 받을 수 없습니다.');
+      }
+
+      await TokenStorage.setTokens({accessToken: token.accessToken, refreshToken: token.refreshToken});
+      
+      // 로그인 성공 후 홈으로 이동
+      if (isMountedRef.current) {
+        navigation.navigate('Home');
+      }
+      
     } catch (error: any) {
-      console.error('사용자 정보 오류:', error);
-      Alert.alert('사용자 정보 오류', error?.message || '사용자 정보를 가져올 수 없습니다.');
+      if (isMountedRef.current) {
+        let errorMessage = '로그인에 실패했습니다. 다시 시도해주세요.';
+        
+        if (error?.response?.status === 401) {
+          errorMessage = '인증에 실패했습니다.';
+        } else if (error?.response?.status === 500) {
+          errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+        } else if (error?.code === 'NETWORK_ERROR' || !navigator.onLine) {
+          errorMessage = '네트워크 연결을 확인해주세요.';
+        }
+        
+        Alert.alert('로그인 오류', errorMessage);
+      }
     }
-  };
+  }, [navigation]);
 
+  // OAuth 코드를 액세스 토큰으로 교환
+  const exchangeCodeForToken = useCallback(async (code: string) => {
+    try {
+      const tokenResponse = await AuthSession.exchangeCodeAsync(
+        {
+          clientId: getGoogleClientId(),
+          code: code,
+          redirectUri: redirectUri,
+          extraParams: {
+            code_verifier: request?.codeVerifier || '',
+          },
+        },
+        {
+          tokenEndpoint: 'https://oauth2.googleapis.com/token',
+        }
+      );
+
+      // 컴포넌트가 언마운트된 경우 처리 중단
+      if (!isMountedRef.current) return;
+
+      if (!tokenResponse?.accessToken) {
+        throw new Error('Google 액세스 토큰을 받을 수 없습니다.');
+      }
+
+      await handleUserLogin(tokenResponse.accessToken);
+      
+    } catch (error: any) {
+      if (__DEV__) {
+        console.error('토큰 교환 오류:', error);
+      }
+      if (isMountedRef.current) {
+        Alert.alert('인증 오류', 'Google 인증 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
+      }
+    }
+  }, [request, redirectUri, handleUserLogin]);
+
+  // OAuth 응답 처리
+  useEffect(() => {
+    if (response?.type === 'success') {
+      if (response.params?.code) {
+        exchangeCodeForToken(response.params.code);
+      } else {
+        Alert.alert('로그인 오류', 'Google 인증 코드를 받을 수 없습니다.');
+      }
+    } else if (response?.type === 'error') {
+      if (__DEV__) {
+        console.error('인증 오류:', response.error);
+      }
+      let errorMessage = '로그인에 실패했습니다.';
+      
+      if (response.error?.toString().includes('access_denied')) {
+        errorMessage = '로그인이 취소되었습니다.';
+      } else if (response.error?.toString().includes('invalid_request')) {
+        errorMessage = '잘못된 요청입니다. 다시 시도해주세요.';
+      }
+      
+      Alert.alert('로그인 오류', errorMessage);
+    }
+  }, [response, exchangeCodeForToken]);
+
+  // 앱 시작 시 토큰 확인 및 자동 로그인
+  useEffect(() => {
+    const checkExistingToken = async () => {
+      try {
+        // 개발 환경에서 토큰 상태 디버깅
+        await TokenStorage.debugTokenStatus();
+        
+        const isValid = await TokenStorage.isTokenValid();
+        if (isValid && isMountedRef.current) {
+          navigation.navigate('Home');
+        } else {
+          // 만료된 토큰이 있다면 삭제
+          const hasTokens = await TokenStorage.hasTokens();
+          if (hasTokens && !isValid) {
+            await TokenStorage.clearTokens();
+          }
+        }
+      } catch (error) {
+        if (__DEV__) {
+          console.log('토큰 확인 중 오류:', error);
+        }
+      }
+    };
+
+    checkExistingToken();
+  }, [navigation]);
+
+  // 컴포넌트 언마운트 시 정리
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Google 로그인 시작
   const handleGoogleLogin = async () => {
-
     try {
       await promptAsync();
-    } catch (error) {
-      console.error('promptAsync 에러:', error);
+    } catch (error: any) {
+      if (__DEV__) {
+        console.error('Google 로그인 시작 오류:', error);
+      }
+      Alert.alert('로그인 오류', 'Google 로그인을 시작할 수 없습니다. 다시 시도해주세요.');
     }
   };
 
+  // Apple 로그인 (미구현)
   const handleAppleLogin = () => {
-    console.log('애플 로그인 시작');
-    // TODO: 애플 로그인 구현
+    if (__DEV__) {
+      console.log('Apple 로그인 - 미구현');
+    }
   };
 
   return (
