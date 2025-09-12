@@ -7,6 +7,7 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import {memberApi} from '../api/memberApi';
 import {TokenStorage} from "../utils/tokenStorage";
+import {UserStorage} from "../utils/userStorage";
 import {useNavigation} from '@react-navigation/native';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RootStackParamList} from '../types';
@@ -80,7 +81,18 @@ const LoginScreen: React.FC = () => {
         throw new Error('로그인 토큰을 받을 수 없습니다.');
       }
 
-      await TokenStorage.setTokens({accessToken: token.accessToken, refreshToken: token.refreshToken});
+      // 토큰과 사용자 정보를 병렬로 저장
+      await Promise.all([
+        TokenStorage.setTokens({accessToken: token.accessToken, refreshToken: token.refreshToken}),
+        UserStorage.setUserInfo({
+          id: memberResponse.id,
+          socialId: memberResponse.socialIdentityResponse.socialId,
+          authProvider: memberResponse.socialIdentityResponse.authProvider,
+          lastLoginAt: memberResponse.lastLoginAt,
+          createdAt: memberResponse.createdAt,
+          updatedAt: memberResponse.updatedAt,
+        })
+      ]);
       
       // 로그인 성공 후 홈으로 이동
       if (isMountedRef.current) {

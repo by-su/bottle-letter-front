@@ -231,6 +231,7 @@ interface AuthTokens {
 
 export type StorageKey =
     | '@auth_tokens'
+    | '@user_info'
     | '@user_preferences'
     | '@app_settings'
     | '@onboarding_completed';

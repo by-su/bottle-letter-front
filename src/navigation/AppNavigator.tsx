@@ -5,6 +5,7 @@ import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../types';
 import HomeScreen from "../screens/HomeScreen";
 import LoginScreen from "../screens/LoginScreen";
+import SettingScreen from "../screens/SettingScreen";
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -74,6 +75,13 @@ export const AppNavigator: React.FC = () => {
         <Stack.Screen
           name="Home"
           component={HomeScreen}
+          options={{
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="Setting"
+          component={SettingScreen}
           options={{
             headerShown: false,
           }}

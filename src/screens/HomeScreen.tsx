@@ -10,12 +10,18 @@ import {
   useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../types';
 import CustomButton from '../components/CustomButton';
 import {useFonts} from "expo-font";
 
 const { width, height } = Dimensions.get('window');
 
+type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
+
 const HomeScreen = () => {
+  const navigation = useNavigation<HomeScreenNavigationProp>();
 
   const [fontsLoaded] = useFonts({
     handleWriteFont: require('../../assets/fonts/나눔손글씨_강부장님체.ttf'),
@@ -68,7 +74,7 @@ const HomeScreen = () => {
   }, []);
 
   const handleSendBottle = () => console.log('물병 보내기 버튼 클릭');
-  const handleSettings = () => console.log('설정 버튼 클릭');
+  const handleSettings = () => navigation.navigate('Setting');
 
   const scheme = useColorScheme();
   const isDark = scheme === 'dark';
