@@ -1,6 +1,8 @@
 
 import axios from 'axios';
 
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+
 export interface GoogleUserInfo {
   socialId: string;
 }
@@ -27,7 +29,7 @@ export interface MemberDetailResponse {
 export const memberApi = {
   googleLogin: async (googleUserInfo: GoogleUserInfo): Promise<MemberDetailResponse> => {
     try {
-      const backendResponse = await axios.post('http://192.168.0.13:8080/members/login/google', {
+      const backendResponse = await axios.post(`${API_BASE_URL}/members/login/google`, {
         socialId: googleUserInfo.socialId
       });
       
@@ -40,7 +42,7 @@ export const memberApi = {
 
   deleteMember: async (accessToken: string): Promise<void> => {
     try {
-      await axios.delete('http://192.168.0.13:8080/members', {
+      await axios.delete(`${API_BASE_URL}/members`, {
         headers: {
           Authorization: `Bearer ${accessToken}`
         }

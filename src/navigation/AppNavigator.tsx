@@ -6,6 +6,7 @@ import {RootStackParamList} from '../types';
 import HomeScreen from "../screens/HomeScreen";
 import LoginScreen from "../screens/LoginScreen";
 import SettingScreen from "../screens/SettingScreen";
+import WriteLetterScreen from "../screens/WriteLetterScreen";
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -45,7 +46,7 @@ export const AppNavigator: React.FC = () => {
       }}
     >
       <Stack.Navigator
-        initialRouteName="Login"
+        initialRouteName="Home"
         screenOptions={{
           headerStyle: {
             backgroundColor: theme.colors.surface,
@@ -82,6 +83,13 @@ export const AppNavigator: React.FC = () => {
         <Stack.Screen
           name="Setting"
           component={SettingScreen}
+          options={{
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="WriteLetter"
+          component={WriteLetterScreen}
           options={{
             headerShown: false,
           }}

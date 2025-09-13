@@ -73,7 +73,7 @@ const HomeScreen = () => {
     sparkle();
   }, []);
 
-  const handleSendBottle = () => console.log('물병 보내기 버튼 클릭');
+  const handleSendBottle = () => navigation.navigate('WriteLetter');
   const handleSettings = () => navigation.navigate('Setting');
 
   const scheme = useColorScheme();
