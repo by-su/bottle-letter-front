@@ -39,6 +39,8 @@ const BottleDetailScreen = () => {
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  // 답장 직후 재조회 시 NotFound 알림 억제용
+  const suppressNotFoundAlertRef = useRef(false);
 
   const inputRef = useRef<TextInput>(null);
   const markedLettersRef = useRef<Set<number>>(new Set());
@@ -87,7 +89,11 @@ const BottleDetailScreen = () => {
         }
         setBottle(currentBottle);
       } else {
-        Alert.alert('오류', '편지를 찾을 수 없습니다.');
+        // 답장 이후 목록에서 사라진 경우 팝업 없이 뒤로 이동
+        if (!suppressNotFoundAlertRef.current) {
+          Alert.alert('알림', '편지가 사라져 확인할 수 없습니다.');
+        }
+        suppressNotFoundAlertRef.current = false;
         navigation.goBack();
       }
     } catch (error) {
@@ -162,8 +168,8 @@ const BottleDetailScreen = () => {
     try {
       setSending(true);
 
-      // TODO: 답장 보내기 API 연동
-      // await bottleApi.sendReply(bottle.id, replyText);
+      // 답장 보내기 API 연동
+      await bottleApi.sendReply(bottle.id, replyText.trim());
 
       // 임시로 성공 알림
       Alert.alert('성공', '답장이 전송되었습니다!', [
@@ -172,8 +178,9 @@ const BottleDetailScreen = () => {
           onPress: () => {
             setReplyText('');
             inputRef.current?.blur();
-            // 새로운 메시지를 추가하거나 화면을 새로고침
-            loadBottleDetail();
+            // 답장 이후엔 홈으로 복귀 (목록에서 사라질 수 있어 재조회 대신 뒤로가기)
+            suppressNotFoundAlertRef.current = true;
+            navigation.goBack();
           }
         }
       ]);

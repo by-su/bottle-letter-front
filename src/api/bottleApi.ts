@@ -55,4 +55,9 @@ export const bottleApi = {
   markLetterRead: async (bottleId: number, letterId: number): Promise<void> => {
     await apiClient.patch(`/bottles/${bottleId}/letters/${letterId}`, {}, true);
   },
+
+  // 답장 보내기
+  sendReply: async (bottleId: number, content: string): Promise<void> => {
+    await apiClient.post(`/bottles/${bottleId}/letters`, { content }, true);
+  },
 };
