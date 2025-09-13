@@ -41,6 +41,7 @@ const BottleDetailScreen = () => {
   const [sending, setSending] = useState(false);
 
   const inputRef = useRef<TextInput>(null);
+  const markedLettersRef = useRef<Set<number>>(new Set());
 
   const [fontsLoaded] = useFonts({
     handleWriteFont: require('../../assets/fonts/나눔손글씨_강부장님체.ttf'),
@@ -97,6 +98,49 @@ const BottleDetailScreen = () => {
       setLoading(false);
     }
   };
+
+  // Mark unread letters as read when opening detail
+  useEffect(() => {
+    const markUnreadLetters = async () => {
+      if (!bottle || !currentUserId) return;
+      const letters = bottle.letters || [];
+      const unreadFromOther = letters.filter((l: any) => {
+        if (!l) return false;
+        const fromUserId = l.authorUserId ?? l.senderId;
+        return !l.isRead && fromUserId !== currentUserId;
+      });
+
+      for (const raw of unreadFromOther as any[]) {
+        const letterId = raw.id ?? raw.letterId;
+        if (!letterId) {
+          if (__DEV__) console.warn('읽음 처리할 편지 ID 누락:', raw);
+          continue;
+        }
+        if (markedLettersRef.current.has(letterId)) continue;
+        try {
+          markedLettersRef.current.add(letterId);
+          await bottleApi.markLetterRead(bottle.id, letterId);
+          // Optimistically update local state
+          setBottle((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  letters: prev.letters.map((l: any) =>
+                    (l.id ?? l.letterId) === letterId ? { ...l, isRead: true } : l
+                  ),
+                }
+              : prev
+          );
+        } catch (e) {
+          if (__DEV__) {
+            console.error('편지 읽음 처리 실패:', e);
+          }
+        }
+      }
+    };
+
+    markUnreadLetters();
+  }, [bottle, currentUserId]);
 
   // date utils moved to src/utils/dateFormat
 

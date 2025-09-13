@@ -49,5 +49,10 @@ export const bottleApi = {
       true
     );
     return response.data;
-  }
+  },
+
+  // 편지 읽음 처리
+  markLetterRead: async (bottleId: number, letterId: number): Promise<void> => {
+    await apiClient.patch(`/bottles/${bottleId}/letters/${letterId}`, {}, true);
+  },
 };
