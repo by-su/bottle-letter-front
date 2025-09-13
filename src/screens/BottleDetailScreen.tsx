@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -43,6 +43,7 @@ const BottleDetailScreen = () => {
   const suppressNotFoundAlertRef = useRef(false);
 
   const inputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
   const markedLettersRef = useRef<Set<number>>(new Set());
 
   const [fontsLoaded] = useFonts({
@@ -149,6 +150,17 @@ const BottleDetailScreen = () => {
   }, [bottle, currentUserId]);
 
   // date utils moved to src/utils/dateFormat
+  const sortedLetters = useMemo(() => {
+    const letters = bottle?.letters ?? [];
+    if (!Array.isArray(letters)) return [] as any[];
+    const getTs = (l: any) => {
+      const raw = l?.createdAt ?? l?.sentAt ?? l?.created_at ?? l?.timestamp;
+      if (raw == null) return 0;
+      const t = typeof raw === 'number' ? raw : new Date(raw).getTime();
+      return isNaN(t) ? 0 : t;
+    };
+    return [...letters].sort((a, b) => getTs(a) - getTs(b)); // 오래된 → 최신
+  }, [bottle?.letters]);
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -226,11 +238,16 @@ const BottleDetailScreen = () => {
               style={styles.content}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollContent}
+              ref={scrollRef}
+              onContentSizeChange={() => {
+                // 최신 데이터가 하단에 위치하므로 자동으로 맨 아래로 이동
+                scrollRef.current?.scrollToEnd({ animated: false });
+              }}
           >
           {/* Letters */}
           <View style={styles.lettersContainer}>
-            {bottle.letters && Array.isArray(bottle.letters) && bottle.letters.length > 0 ? (
-              bottle.letters.map((letter, index: number) => {
+            {sortedLetters && Array.isArray(sortedLetters) && sortedLetters.length > 0 ? (
+              sortedLetters.map((letter, index: number) => {
                 if (!letter || typeof letter !== 'object') return null;
                 const adapted: LetterItem = {
                   id: letter.id,
