@@ -7,6 +7,7 @@ import HomeScreen from "../screens/HomeScreen";
 import LoginScreen from "../screens/LoginScreen";
 import SettingScreen from "../screens/SettingScreen";
 import WriteLetterScreen from "../screens/WriteLetterScreen";
+import BottleDetailScreen from "../screens/BottleDetailScreen";
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -90,6 +91,13 @@ export const AppNavigator: React.FC = () => {
         <Stack.Screen
           name="WriteLetter"
           component={WriteLetterScreen}
+          options={{
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="BottleDetail"
+          component={BottleDetailScreen}
           options={{
             headerShown: false,
           }}

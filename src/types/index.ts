@@ -3,4 +3,5 @@ export type RootStackParamList = {
   Home: undefined;
   Setting: undefined;
   WriteLetter: undefined;
+  BottleDetail: { bottleId: number };
 };

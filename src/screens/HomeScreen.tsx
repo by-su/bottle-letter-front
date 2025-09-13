@@ -96,7 +96,7 @@ const HomeScreen = () => {
   );
 
   const handleBottlePress = (bottle: BottleDetailResponse) => {
-    console.log('Bottle pressed:', bottle);
+    navigation.navigate('BottleDetail', { bottleId: bottle.id });
   };
 
   const hasUnreadLetters = (bottle: BottleDetailResponse) => {
