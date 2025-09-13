@@ -46,7 +46,7 @@ export const AppNavigator: React.FC = () => {
       }}
     >
       <Stack.Navigator
-        initialRouteName="Home"
+        initialRouteName="Login"
         screenOptions={{
           headerStyle: {
             backgroundColor: theme.colors.surface,

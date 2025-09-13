@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../types';
 import CustomButton from '../components/CustomButton';
+import { bottleApi } from '../api/bottleApi';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,6 +26,7 @@ type WriteLetterScreenNavigationProp = StackNavigationProp<RootStackParamList, '
 const WriteLetterScreen = () => {
   const navigation = useNavigation<WriteLetterScreenNavigationProp>();
   const [letterContent, setLetterContent] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -33,6 +35,10 @@ const WriteLetterScreen = () => {
   const handleSendLetter = () => {
     if (letterContent.trim().length === 0) {
       Alert.alert('알림', '편지 내용을 입력해주세요.');
+      return;
+    }
+
+    if (isLoading) {
       return;
     }
 
@@ -46,18 +52,30 @@ const WriteLetterScreen = () => {
         },
         {
           text: '보내기',
-          onPress: () => {
-            console.log('편지 전송:', letterContent);
-            Alert.alert(
-              '전송 완료',
-              '편지가 바다에 떠났습니다. 누군가가 발견해주길 기다려보세요!',
-              [
-                {
-                  text: '확인',
-                  onPress: () => navigation.goBack(),
-                },
-              ]
-            );
+          onPress: async () => {
+            try {
+              setIsLoading(true);
+              await bottleApi.sendFirstBottle(letterContent.trim());
+
+              Alert.alert(
+                '전송 완료',
+                '편지가 바다에 떠났습니다. 누군가가 발견해주길 기다려보세요!',
+                [
+                  {
+                    text: '확인',
+                    onPress: () => navigation.goBack(),
+                  },
+                ]
+              );
+            } catch (error) {
+              console.error('편지 전송 실패:', error);
+              Alert.alert(
+                '전송 실패',
+                '편지 전송 중 오류가 발생했습니다. 다시 시도해주세요.'
+              );
+            } finally {
+              setIsLoading(false);
+            }
           },
         },
       ]
@@ -119,9 +137,10 @@ const WriteLetterScreen = () => {
             {/* 전송 버튼 */}
             <View style={styles.buttonContainer}>
               <CustomButton
-                title="바다에 띄우기"
+                title={isLoading ? "전송 중..." : "바다에 띄우기"}
                 onPress={handleSendLetter}
                 style={styles.sendButton}
+                disabled={isLoading}
               />
             </View>
           </ScrollView>

@@ -6,17 +6,25 @@ interface CustomButtonProps {
   onPress: () => void;
   style?: ViewStyle;
   textStyle?: TextStyle;
+  disabled?: boolean;
 }
 
-const CustomButton: React.FC<CustomButtonProps> = ({ 
-  title, 
-  onPress, 
-  style, 
-  textStyle 
+const CustomButton: React.FC<CustomButtonProps> = ({
+  title,
+  onPress,
+  style,
+  textStyle,
+  disabled = false
 }) => {
   return (
-    <TouchableOpacity style={[styles.button, style]} onPress={onPress}>
-      <Text style={[styles.buttonText, textStyle]}>{title}</Text>
+    <TouchableOpacity
+      style={[styles.button, disabled && styles.buttonDisabled, style]}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+    >
+      <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled, textStyle]}>
+        {title}
+      </Text>
     </TouchableOpacity>
   );
 };
@@ -33,11 +41,18 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 5,
   },
+  buttonDisabled: {
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    shadowOpacity: 0.1,
+  },
   buttonText: {
     fontSize: 17,
     fontWeight: 'bold',
     color: '#2E7D8A',
     textAlign: 'center',
+  },
+  buttonTextDisabled: {
+    color: 'rgba(47, 125, 138, 0.5)',
   },
 });
 

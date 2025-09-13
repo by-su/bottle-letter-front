@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import {TokenStorage} from "../utils/tokenStorage";
 import {ErrorHandler} from "./errorHandler";
 
@@ -369,10 +368,9 @@ export class ApiClient {
 }
 
 
-const { apiBaseUrl } = Constants.expoConfig?.extra || {};
 // API 클라이언트 싱글톤 인스턴스
 export const apiClient = new ApiClient({
-    baseURL: apiBaseUrl,
+    baseURL: process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8080',
     timeout: 10000,
     enableLogging: __DEV__,
 });
