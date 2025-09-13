@@ -18,6 +18,8 @@ export interface LetterDetailResponse {
   receiverId: number;
   content: string;
   sentAt: string;
+  createdAt: string;
+  updatedAt: string;
   isRead: boolean;
 }
 
