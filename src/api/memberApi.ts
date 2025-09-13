@@ -36,5 +36,18 @@ export const memberApi = {
       console.error('백엔드 서버 오류:', error);
       throw error;
     }
+  },
+
+  deleteMember: async (accessToken: string): Promise<void> => {
+    try {
+      await axios.delete('http://192.168.0.13:8080/members', {
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        }
+      });
+    } catch (error) {
+      console.error('회원 삭제 오류:', error);
+      throw error;
+    }
   }
 }

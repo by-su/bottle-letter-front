@@ -12,6 +12,8 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../types';
 import { AuthUtils } from '../utils/authUtils';
+import { memberApi } from '../api/memberApi';
+import { TokenStorage } from '../utils/tokenStorage';
 
 type SettingScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Setting'>;
 
@@ -72,7 +74,13 @@ const SettingScreen = () => {
                   style: 'destructive',
                   onPress: async () => {
                     try {
-                      await AuthUtils.deleteAccount();
+                      // 백엔드에서 계정 삭제
+                      const accessToken = await TokenStorage.getAccessToken();
+                        if (accessToken) {
+                            await memberApi.deleteMember(accessToken);
+                        }
+
+                        await AuthUtils.deleteAccount();
                       Alert.alert(
                         '계정 삭제 완료',
                         '계정이 성공적으로 삭제되었습니다.',
