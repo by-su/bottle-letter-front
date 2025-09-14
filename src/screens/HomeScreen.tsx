@@ -15,7 +15,6 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../types';
 import CustomButton from '../components/CustomButton';
-import { useFonts } from "expo-font";
 import { bottleApi, BottleDetailResponse } from '../api/bottleApi';
 
 const { width, height } = Dimensions.get('window');
@@ -27,9 +26,6 @@ const HomeScreen = () => {
   const [bottles, setBottles] = useState<BottleDetailResponse[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [fontsLoaded] = useFonts({
-    handleWriteFont: require('../../assets/fonts/나눔손글씨_강부장님체.ttf'),
-  });
 
   const bottleImages = [
     require('../../assets/images/bottles/bottle1.png'),

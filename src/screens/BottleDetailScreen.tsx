@@ -17,7 +17,6 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../types';
 import { bottleApi, BottleDetailResponse } from '../api/bottleApi';
 import { useTheme } from '../context/ThemeContext';
-import { useFonts } from "expo-font";
 import { UserStorage } from '../utils/userStorage';
 import DetailHeader from '../components/bottle/DetailHeader';
 import LetterCard, { LetterItem } from '../components/bottle/LetterCard';
@@ -46,9 +45,6 @@ const BottleDetailScreen = () => {
   const scrollRef = useRef<ScrollView | null>(null);
   const markedLettersRef = useRef<Set<number>>(new Set());
 
-  const [fontsLoaded] = useFonts({
-    handleWriteFont: require('../../assets/fonts/나눔손글씨_강부장님체.ttf'),
-  });
   // removed unused bottleImages
 
   useEffect(() => {
@@ -204,9 +200,6 @@ const BottleDetailScreen = () => {
     }
   };
 
-  if (!fontsLoaded) {
-    return null;
-  }
 
   if (loading || !bottle) {
     return (
