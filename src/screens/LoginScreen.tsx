@@ -5,7 +5,8 @@ import {GoogleLoginButton} from '../components/GoogleLoginButton';
 import {AppleLoginButton} from '../components/AppleLoginButton';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import {memberApi} from '../api/memberApi';
+import {memberApi, AppleUserInfo, MemberDetailResponse} from '../api/memberApi';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import {TokenStorage} from "../utils/tokenStorage";
 import {UserStorage} from "../utils/userStorage";
 import {useNavigation} from '@react-navigation/native';
@@ -54,27 +55,11 @@ const LoginScreen: React.FC = () => {
     }
   );
 
-  // Google에서 사용자 정보 가져오기 및 백엔드 로그인 처리
-  const handleUserLogin = useCallback(async (accessToken: string) => {
+  // 공통 로그인 성공 처리 함수
+  const handleLoginSuccess = useCallback(async (memberResponse: MemberDetailResponse) => {
     try {
-      // Google API에서 사용자 정보 가져오기
-      const googleResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-        headers: {Authorization: `Bearer ${accessToken}`},
-      });
-
-      if (!googleResponse.ok) {
-        throw new Error('Google 사용자 정보를 가져올 수 없습니다.');
-      }
-
-      const userInfo = await googleResponse.json();
-      
       // 컴포넌트가 언마운트된 경우 처리 중단
       if (!isMountedRef.current) return;
-
-      // 백엔드 서버에 로그인 요청
-      const memberResponse = await memberApi.googleLogin({
-        socialId: userInfo.id
-      });
 
       const token = memberResponse?.token;
       if (!token?.accessToken || !token?.refreshToken) {
@@ -93,28 +78,61 @@ const LoginScreen: React.FC = () => {
           updatedAt: memberResponse.updatedAt,
         })
       ]);
-      
+
       // 로그인 성공 후 홈으로 이동
       if (isMountedRef.current) {
         navigation.navigate('Home');
       }
-      
-    } catch (error: any) {
-      if (isMountedRef.current) {
-        let errorMessage = '로그인에 실패했습니다. 다시 시도해주세요.';
-        
-        if (error?.response?.status === 401) {
-          errorMessage = '인증에 실패했습니다.';
-        } else if (error?.response?.status === 500) {
-          errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
-        } else if (error?.code === 'NETWORK_ERROR' || !navigator.onLine) {
-          errorMessage = '네트워크 연결을 확인해주세요.';
-        }
-        
-        Alert.alert('로그인 오류', errorMessage);
-      }
+    } catch (error) {
+      throw error;
     }
   }, [navigation]);
+
+  // 공통 로그인 에러 처리 함수
+  const handleLoginError = useCallback((error: any) => {
+    if (isMountedRef.current) {
+      let errorMessage = '로그인에 실패했습니다. 다시 시도해주세요.';
+
+      if (error?.response?.status === 401) {
+        errorMessage = '인증에 실패했습니다.';
+      } else if (error?.response?.status === 500) {
+        errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+      } else if (error?.code === 'NETWORK_ERROR' || !navigator.onLine) {
+        errorMessage = '네트워크 연결을 확인해주세요.';
+      }
+
+      Alert.alert('로그인 오류', errorMessage);
+    }
+  }, []);
+
+  // Google에서 사용자 정보 가져오기 및 백엔드 로그인 처리
+  const handleUserLogin = useCallback(async (accessToken: string) => {
+    try {
+      // Google API에서 사용자 정보 가져오기
+      const googleResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: {Authorization: `Bearer ${accessToken}`},
+      });
+
+      if (!googleResponse.ok) {
+        throw new Error('Google 사용자 정보를 가져올 수 없습니다.');
+      }
+
+      const userInfo = await googleResponse.json();
+
+      // 컴포넌트가 언마운트된 경우 처리 중단
+      if (!isMountedRef.current) return;
+
+      // 백엔드 서버에 로그인 요청
+      const memberResponse = await memberApi.googleLogin({
+        socialId: userInfo.id
+      });
+
+      await handleLoginSuccess(memberResponse);
+
+    } catch (error: any) {
+      handleLoginError(error);
+    }
+  }, [handleLoginSuccess, handleLoginError]);
 
   // OAuth 코드를 액세스 토큰으로 교환
   const exchangeCodeForToken = useCallback(async (code: string) => {
@@ -222,10 +240,73 @@ const LoginScreen: React.FC = () => {
     }
   };
 
-  // Apple 로그인 (미구현)
-  const handleAppleLogin = () => {
-    if (__DEV__) {
-      console.log('Apple 로그인 - 미구현');
+  // Apple 사용자 정보 처리 및 백엔드 로그인
+  const handleAppleUserLogin = useCallback(async (credential: AppleAuthentication.AppleAuthenticationCredential) => {
+    try {
+      // 컴포넌트가 언마운트된 경우 처리 중단
+      if (!isMountedRef.current) return;
+
+      // Apple에서 제공받은 사용자 정보로 백엔드에 로그인 요청
+      const appleUserInfo: AppleUserInfo = {
+        socialId: credential.user
+      };
+
+      const memberResponse = await memberApi.appleLogin(appleUserInfo);
+      await handleLoginSuccess(memberResponse);
+
+    } catch (error: any) {
+      handleLoginError(error);
+    }
+  }, [handleLoginSuccess, handleLoginError]);
+
+  // Apple 로그인 시작
+  const handleAppleLogin = async () => {
+    try {
+      // Apple Authentication이 사용 가능한지 확인
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
+      if (!isAvailable) {
+        Alert.alert('Apple 로그인 오류', 'Apple 로그인이 지원되지 않는 기기입니다.');
+        return;
+      }
+
+      // Apple 인증 요청
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      console.log("Credential: ", credential)
+
+      // 인증 성공 시 사용자 정보 처리
+      await handleAppleUserLogin(credential);
+
+    } catch (error: any) {
+      if (__DEV__) {
+        console.error('Apple 로그인 오류:', error);
+      }
+
+      // 사용자가 취소한 경우는 에러 메시지를 표시하지 않음
+      if (error.code === 'ERR_CANCELED' || error.code === 'ERR_REQUEST_CANCELED') {
+        return;
+      }
+
+      if (isMountedRef.current) {
+        let errorMessage = 'Apple 로그인에 실패했습니다. 다시 시도해주세요.';
+
+        if (error.code === 'ERR_INVALID_RESPONSE') {
+          errorMessage = 'Apple 로그인 응답이 유효하지 않습니다.';
+        } else if (error.code === 'ERR_REQUEST_FAILED') {
+          errorMessage = 'Apple 로그인 요청이 실패했습니다. 네트워크를 확인해주세요.';
+        } else if (error.message?.includes('authorization attempt failed')) {
+          errorMessage = 'Apple 로그인 인증에 실패했습니다. Apple ID 설정을 확인해주세요.';
+        } else if (error.message?.includes('unknown reason')) {
+          errorMessage = 'Apple 로그인에 문제가 발생했습니다. 기기의 Apple ID 로그인 상태를 확인해주세요.';
+        }
+
+        Alert.alert('Apple 로그인 오류', errorMessage);
+      }
     }
   };
 

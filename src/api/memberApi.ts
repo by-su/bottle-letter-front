@@ -7,6 +7,10 @@ export interface GoogleUserInfo {
   socialId: string;
 }
 
+export interface AppleUserInfo {
+  socialId: string;
+}
+
 export interface SocialIdentityResponse {
   socialId: string;
   authProvider: string;
@@ -32,7 +36,20 @@ export const memberApi = {
       const backendResponse = await axios.post(`${API_BASE_URL}/members/login/google`, {
         socialId: googleUserInfo.socialId
       });
-      
+
+      return backendResponse.data;
+    } catch (error) {
+      console.error('백엔드 서버 오류:', error);
+      throw error;
+    }
+  },
+
+  appleLogin: async (appleUserInfo: AppleUserInfo): Promise<MemberDetailResponse> => {
+    try {
+      const backendResponse = await axios.post(`${API_BASE_URL}/members/login/apple`, {
+        socialId: appleUserInfo.socialId,
+      });
+
       return backendResponse.data;
     } catch (error) {
       console.error('백엔드 서버 오류:', error);
